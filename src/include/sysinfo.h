@@ -22,5 +22,6 @@ typedef struct sysinfo_s {
 } sysinfo_t;
 
 void InitializeSystemInfo(void);
+void UpdateCpuLimits(void);
 uint32_t helper_getcpu(x64emu_t* emu);
 #endif //__SYSINFO_H_

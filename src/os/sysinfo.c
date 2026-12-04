@@ -179,6 +179,31 @@ fallback:
 }
 #endif
 
+// Apply BOX64_SKIPCPU and BOX64_MAXCPU. The environment is first read before the number of cores
+// is known, so this is called when an environment is applied and when the system info is ready.
+void UpdateCpuLimits(void)
+{
+    int host_ncpu = box64_sysinfo.ncpu;
+    if (!host_ncpu) return;
+
+    if (box64env.new_skipcpu && box64env.new_skipcpu < host_ncpu)
+        box64env.skipcpu = box64env.new_skipcpu;
+    // a later environment can only lower the limit
+    if (box64env.new_maxcpu && (!box64env.maxcpu || box64env.new_maxcpu < box64env.maxcpu))
+        box64env.maxcpu = box64env.new_maxcpu;
+
+    int guest_ncpu = host_ncpu - box64env.skipcpu;
+    if (box64env.maxcpu && guest_ncpu > box64env.maxcpu)
+        guest_ncpu = box64env.maxcpu;
+    box64_sysinfo.box64_ncpu = guest_ncpu;
+
+    if (box64env.skipcpu) {
+        // the wrapped affinity functions use maxcpu to build their masks
+        box64env.maxcpu = guest_ncpu;
+        cpumask_apply(box64env.skipcpu, guest_ncpu);
+    }
+}
+
 void InitializeSystemInfo(void)
 {
 #ifndef _WIN32
@@ -212,19 +237,7 @@ void InitializeSystemInfo(void)
     box64_sysinfo.emulated_frequency = 0;
 #endif
 
-    box64_sysinfo.box64_ncpu = box64_sysinfo.ncpu;
-    if (BOX64ENV(skipcpu) && box64_sysinfo.box64_ncpu > (uint64_t)BOX64ENV(skipcpu)) {
-        box64_sysinfo.box64_ncpu -= (uint64_t)BOX64ENV(skipcpu);
-    }
-    if (BOX64ENV(maxcpu) && box64_sysinfo.box64_ncpu > (uint64_t)BOX64ENV(maxcpu)) {
-        box64_sysinfo.box64_ncpu = (uint64_t)BOX64ENV(maxcpu);
-    }
-    while(box64env.skipcpu && box64_sysinfo.box64_ncpu+box64env.skipcpu>box64_sysinfo.ncpu) {
-        --box64_sysinfo.box64_ncpu;
-        box64env.maxcpu = box64_sysinfo.box64_ncpu;
-    }
-    if(box64env.skipcpu)
-        cpumask_apply(box64env.skipcpu, box64env.maxcpu);
+    UpdateCpuLimits();
 }
 
 uint32_t helper_getcpu(x64emu_t* emu)
