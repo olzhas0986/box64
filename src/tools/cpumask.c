@@ -14,10 +14,9 @@ void cpumask_shiftleft(void* mask, uint32_t sz, uint32_t n)
     uint32_t n_bits = n%8; // number if bits to shift
     // shift bytes
     if(n_bytes) {
-        for(int i=sz-1; i<n_bytes; --i)
-            m[i] = m[i-n_bytes];
-        for(int i=0; i<n_bytes; ++i)
-            m[i] = 0;
+        if(n_bytes > sz) n_bytes = sz;
+        memmove(m+n_bytes, m, sz-n_bytes);
+        memset(m, 0, n_bytes);
     }
     // shift bits
     if(n_bits) {
@@ -37,10 +36,9 @@ void cpumask_shiftright(void* mask, uint32_t sz, uint32_t n)
     uint32_t n_bits = n%8; // number if bits to shift
     // shift bytes
     if(n_bytes) {
-        for(int i=0; i>sz-n_bytes; ++i)
-            m[i] = m[i+n_bytes];
-        for(int i=sz-n_bytes+1; i<sz; ++i)
-            m[i] = 0;
+        if(n_bytes > sz) n_bytes = sz;
+        memmove(m, m+n_bytes, sz-n_bytes);
+        memset(m+sz-n_bytes, 0, n_bytes);
     }
     // shift bits
     if(n_bits) {
@@ -55,7 +53,7 @@ void cpumask_shiftright(void* mask, uint32_t sz, uint32_t n)
 
 void cpumask_maxcpu(void* mask, uint32_t sz, uint32_t n)
 {
-    if(!n || !mask || !sz) return;
+    if(!n || !mask || !sz || n>=sz*8) return;
     uint8_t* m = (uint8_t*)mask;
     // mask 8bits at a time first
     for(int i=(n+7)/8; i<sz; ++i)
