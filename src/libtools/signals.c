@@ -352,6 +352,9 @@ void leave_critical_section()
 
 int my_sigactionhandler_oldcode_64(x64emu_t* emu, int32_t sig, int simple, siginfo_t* info, void * ucntx, int* old_code, void* cur_db, uintptr_t x64pc)
 {
+    #if defined(DYNAREC) && defined(ARM64) && !defined(BOX64EC)
+    if (cur_db && ucntx) arm64_restore_signal_rounding(ucntx);
+    #endif
     int Locks = unlockMutex();
     int log_minimum = (BOX64ENV(showsegv))?LOG_NONE:LOG_DEBUG;
 
@@ -895,7 +898,14 @@ static pthread_mutex_t mutex_dynarec_prot = PTHREAD_MUTEX_INITIALIZER;
 extern int box64_quit;
 extern int box64_exit_code;
 
+static void my_box64signalhandler_impl(int32_t sig, siginfo_t* info, void * ucntx);
 void my_box64signalhandler(int32_t sig, siginfo_t* info, void * ucntx)
+{
+    int olderr = errno;
+    my_box64signalhandler_impl(sig, info, ucntx);
+    errno = olderr;
+}
+static void my_box64signalhandler_impl(int32_t sig, siginfo_t* info, void * ucntx)
 {
     sig = signal_to_x64(sig);
     // sig==X64_SIGSEGV || sig==X64_SIGBUS || sig==X64_SIGILL || sig==X64_SIGABRT here!
@@ -1438,7 +1448,14 @@ dynarec_log(/*LOG_DEBUG*/LOG_INFO, "%04d|Repeated SIGSEGV with Access error on %
     }
 }
 
+static void my_sigactionhandler_impl(int32_t sig, siginfo_t* info, void * ucntx);
 void my_sigactionhandler(int32_t sig, siginfo_t* info, void * ucntx)
+{
+    int olderr = errno;
+    my_sigactionhandler_impl(sig, info, ucntx);
+    errno = olderr;
+}
+static void my_sigactionhandler_impl(int32_t sig, siginfo_t* info, void * ucntx)
 {
     sig = signal_to_x64(sig);
     x64emu_t* emu = thread_get_emu_no_create();
